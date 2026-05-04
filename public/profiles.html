@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Insighta Labs+ | Profiles</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <style>
+    body { background: #0f1117; color: #e0e0e0; font-family: 'Segoe UI', sans-serif; }
+    .sidebar {
+      width: 260px; background: #1a1d2e; min-height: 100vh;
+      padding: 24px 16px; position: fixed; left: 0; top: 0;
+      border-right: 1px solid #2a2d3e;
+    }
+    .logo { font-size: 1.4rem; font-weight: 800; color: #667eea; margin-bottom: 8px; }
+    .nav-link { color: #9ca3af; border-radius: 8px; padding: 10px 14px; margin-bottom: 4px; }
+    .nav-link:hover, .nav-link.active { background: #2a2d3e; color: white; }
+    .main-content { margin-left: 260px; padding: 30px; }
+    .filter-card {
+      background: #1a1d2e; border: 1px solid #2a2d3e;
+      border-radius: 12px; padding: 20px; margin-bottom: 20px;
+    }
+    .table-card {
+      background: #1a1d2e; border: 1px solid #2a2d3e; border-radius: 12px;
+    }
+    .form-control, .form-select {
+      background: #0f1117; border: 1px solid #2a2d3e;
+      color: #e0e0e0; border-radius: 8px;
+    }
+    .form-control:focus, .form-select:focus {
+      background: #0f1117; color: white;
+      border-color: #667eea; box-shadow: 0 0 0 2px rgba(102,126,234,0.25);
+    }
+    .form-control::placeholder { color: #4b5563; }
+    .btn-primary-custom {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      border: none; color: white; border-radius: 8px;
+    }
+    .btn-primary-custom:hover { opacity: 0.9; color: white; }
+    .user-avatar { width: 36px; height: 36px; border-radius: 50%; border: 2px solid #667eea; }
+    .badge-admin { background: #667eea; }
+    .badge-analyst { background: #10b981; }
+    .pagination-info { color: #9ca3af; font-size: 0.85rem; }
+    .nlp-hint { color: #667eea; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <div class="logo">⚡ Insighta Labs+</div>
+    <div class="text-muted small mb-4">Profile Intelligence System</div>
+    <nav class="nav flex-column">
+      <a href="/dashboard" class="nav-link">📊 Dashboard</a>
+      <a href="/profiles" class="nav-link active">👥 Profiles</a>
+      <a href="#" class="nav-link" id="exportBtn">📥 Export CSV</a>
+      <hr style="border-color:#2a2d3e"/>
+      <a href="#" class="nav-link text-danger" id="logoutBtn">🚪 Logout</a>
+    </nav>
+    <div class="mt-auto pt-4">
+      <div class="d-flex align-items-center gap-2">
+        <img id="userAvatar" src="" class="user-avatar" alt="avatar"/>
+        <div>
+          <div id="userName" class="small fw-bold"></div>
+          <span id="userRole" class="badge small"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <h4 class="fw-bold mb-4">👥 Profile Explorer</h4>
+
+    <!-- Search & Filters -->
+    <div class="filter-card">
+      <!-- NLP Search -->
+      <div class="mb-3">
+        <label class="form-label small text-muted">🔍 Natural Language Search</label>
+        <div class="d-flex gap-2">
+          <input type="text" id="nlpSearch" class="form-control"
+            placeholder="e.g. male from nigeria, senior women from ghana, adults over 30"/>
+          <button class="btn btn-primary-custom px-4" onclick="doNlpSearch()">Search</button>
+          <button class="btn btn-outline-secondary" onclick="clearSearch()">Clear</button>
+        </div>
+        <div class="nlp-hint mt-1">
+          💡 Try: "young males from kenya", "female adults over 25", "seniors from south africa"
+        </div>
+      </div>
+
+      <hr style="border-color:#2a2d3e"/>
+
+      <!-- Filter Controls -->
+      <div class="row g-2">
+        <div class="col-md-2">
+          <label class="form-label small text-muted">Gender</label>
+          <select id="filterGender" class="form-select form-select-sm">
+            <option value="">All</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small text-muted">Country Code</label>
+          <input type="text" id="filterCountry" class="form-control form-control-sm"
+            placeholder="e.g. NG, GH, KE"/>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small text-muted">Age Group</label>
+          <select id="filterAgeGroup" class="form-select form-select-sm">
+            <option value="">All</option>
+            <option value="child">Child</option>
+            <option value="teenager">Teenager</option>
+            <option value="adult">Adult</option>
+            <option value="senior">Senior</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small text-muted">Sort By</label>
+          <select id="filterSort" class="form-select form-select-sm">
+            <option value="created_at">Created At</option>
+            <option value="age">Age</option>
+            <option value="gender_probability">Gender Prob.</option>
+          </select>
+        </div>
+        <div class="col-md-1">
+          <label class="form-label small text-muted">Order</label>
+          <select id="filterOrder" class="form-select form-select-sm">
+            <option value="asc">Asc</option>
+            <option value="desc">Desc</option>
+          </select>
+        </div>
+        <div class="col-md-1">
+          <label class="form-label small text-muted">Limit</label>
+          <select id="filterLimit" class="form-select form-select-sm">
+            <option value="10">10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+          </select>
+        </div>
+        <div class="col-md-2 d-flex align-items-end">
+          <button class="btn btn-primary-custom btn-sm w-100" onclick="applyFilters()">
+            Apply Filters
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results Info -->
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div class="pagination-info" id="resultsInfo">Loading...</div>
+      <div id="parsedFilters" class="small text-muted"></div>
+    </div>
+
+    <!-- Profiles Table -->
+    <div class="table-card p-3">
+      <div class="table-responsive">
+        <table class="table table-dark table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Gender</th>
+              <th>Age</th>
+              <th>Age Group</th>
+              <th>Country</th>
+              <th>Gender Prob.</th>
+              <th>Country Prob.</th>
+            </tr>
+          </thead>
+          <tbody id="profilesTable">
+            <tr><td colspan="7" class="text-center">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <div class="d-flex justify-content-between align-items-center mt-3">
+        <button class="btn btn-sm btn-outline-secondary" id="prevBtn" onclick="changePage(-1)">
+          ← Prev
+        </button>
+        <span class="pagination-info" id="pageInfo">Page 1</span>
+        <button class="btn btn-sm btn-outline-secondary" id="nextBtn" onclick="changePage(1)">
+          Next →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentPage = 1;
+    let currentMode = 'list'; // 'list' or 'search'
+    let currentQuery = '';
+    let totalPages = 1;
+
+    async function loadUser() {
+      try {
+        const res = await fetch('/auth/me');
+        if (!res.ok) { window.location.href = '/'; return; }
+        const { user } = await res.json();
+        document.getElementById('userAvatar').src = user.avatar_url;
+        document.getElementById('userName').textContent = user.username;
+        const roleBadge = document.getElementById('userRole');
+        roleBadge.textContent = user.role;
+        roleBadge.className = `badge small badge-${user.role}`;
+      } catch { window.location.href = '/'; }
+    }
+
+    async function loadProfiles() {
+      const tbody = document.getElementById('profilesTable');
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Loading...</td></tr>';
+
+      try {
+        let url, params;
+
+        if (currentMode === 'search') {
+          url = '/api/profiles/search';
+          params = new URLSearchParams({
+            q: currentQuery,
+            page: currentPage,
+            limit: document.getElementById('filterLimit').value,
+          });
+        } else {
+          url = '/api/profiles';
+          params = new URLSearchParams({ page: currentPage });
+          const gender = document.getElementById('filterGender').value;
+          const country = document.getElementById('filterCountry').value;
+          const ageGroup = document.getElementById('filterAgeGroup').value;
+          const sortBy = document.getElementById('filterSort').value;
+          const order = document.getElementById('filterOrder').value;
+          const limit = document.getElementById('filterLimit').value;
+
+          if (gender) params.append('gender', gender);
+          if (country) params.append('country_id', country.toUpperCase());
+          if (ageGroup) params.append('age_group', ageGroup);
+          if (sortBy) params.append('sort_by', sortBy);
+          if (order) params.append('order', order);
+          if (limit) params.append('limit', limit);
+        }
+
+        const res = await fetch(`${url}?${params}`);
+        const data = await res.json();
+
+        if (data.status === 'error') {
+          tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">${data.message}</td></tr>`;
+          return;
+        }
+
+        const { data: profiles, pagination, parsed_filters } = data;
+        totalPages = pagination.total_pages || 1;
+
+        // Update info
+        document.getElementById('resultsInfo').textContent =
+          `Showing ${profiles.length} of ${pagination.total} profiles | Page ${pagination.page}/${pagination.total_pages}`;
+
+        if (parsed_filters) {
+          document.getElementById('parsedFilters').textContent =
+            'Filters: ' + JSON.stringify(parsed_filters);
+        } else {
+          document.getElementById('parsedFilters').textContent = '';
+        }
+
+        document.getElementById('pageInfo').textContent =
+          `Page ${pagination.page} of ${pagination.total_pages}`;
+        document.getElementById('prevBtn').disabled = !pagination.has_prev;
+        document.getElementById('nextBtn').disabled = !pagination.has_next;
+
+        if (!profiles.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No profiles found</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = profiles.map(p => `
+          <tr>
+            <td class="fw-semibold">${p.name}</td>
+            <td>
+              <span class="badge ${p.gender === 'male' ? 'bg-primary' : ''}"
+                style="${p.gender === 'female' ? 'background:#e91e8c' : ''}">
+                ${p.gender}
+              </span>
+            </td>
+            <td>${p.age}</td>
+            <td><span class="badge bg-secondary">${p.age_group}</span></td>
+            <td>${p.country_name} <span class="text-muted">(${p.country_id})</span></td>
+            <td>${(p.gender_probability * 100).toFixed(0)}%</td>
+            <td>${(p.country_probability * 100).toFixed(0)}%</td>
+          </tr>
+        `).join('');
+      } catch(e) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Error: ${e.message}</td></tr>`;
+      }
+    }
+
+    function doNlpSearch() {
+      const q = document.getElementById('nlpSearch').value.trim();
+      if (!q) return;
+      currentMode = 'search';
+      currentQuery = q;
+      currentPage = 1;
+      loadProfiles();
+    }
+
+    function clearSearch() {
+      document.getElementById('nlpSearch').value = '';
+      currentMode = 'list';
+      currentQuery = '';
+      currentPage = 1;
+      loadProfiles();
+    }
+
+    function applyFilters() {
+      currentMode = 'list';
+      currentPage = 1;
+      loadProfiles();
+    }
+
+    function changePage(dir) {
+      const newPage = currentPage + dir;
+      if (newPage < 1 || newPage > totalPages) return;
+      currentPage = newPage;
+      loadProfiles();
+    }
+
+    // Allow Enter key for search
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('nlpSearch').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') doNlpSearch();
+      });
+    });
+
+    // Logout
+    document.getElementById('logoutBtn').addEventListener('click', async (e) => {
+      e.preventDefault();
+      await fetch('/auth/logout', { method: 'POST' });
+      window.location.href = '/';
+    });
+
+    // Export
+    document.getElementById('exportBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      const gender = document.getElementById('filterGender').value;
+      const country = document.getElementById('filterCountry').value;
+      let url = '/api/profiles/export?';
+      if (gender) url += `gender=${gender}&`;
+      if (country) url += `country_id=${country.toUpperCase()}&`;
+      window.location.href = url;
+    });
+
+    loadUser();
+    loadProfiles();
+  </script>
+</body>
+</html>

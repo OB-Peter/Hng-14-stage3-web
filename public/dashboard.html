@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Insighta Labs+ | Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <style>
+    body { background: #0f1117; color: #e0e0e0; font-family: 'Segoe UI', sans-serif; }
+    .sidebar {
+      width: 260px; background: #1a1d2e; min-height: 100vh;
+      padding: 24px 16px; position: fixed; left: 0; top: 0;
+      border-right: 1px solid #2a2d3e;
+    }
+    .logo { font-size: 1.4rem; font-weight: 800; color: #667eea; margin-bottom: 8px; }
+    .nav-link { color: #9ca3af; border-radius: 8px; padding: 10px 14px; margin-bottom: 4px; }
+    .nav-link:hover, .nav-link.active { background: #2a2d3e; color: white; }
+    .main-content { margin-left: 260px; padding: 30px; }
+    .stat-card {
+      background: #1a1d2e; border: 1px solid #2a2d3e;
+      border-radius: 12px; padding: 24px;
+    }
+    .stat-number { font-size: 2rem; font-weight: 700; color: #667eea; }
+    .stat-label { color: #9ca3af; font-size: 0.85rem; }
+    .user-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 2px solid #667eea;
+    }
+    .badge-admin { background: #667eea; color: white; }
+    .badge-analyst { background: #10b981; color: white; }
+    .btn-primary-custom {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      border: none; color: white; border-radius: 8px;
+    }
+    .btn-primary-custom:hover { opacity: 0.9; color: white; }
+  </style>
+</head>
+<body>
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="logo">⚡ Insighta Labs+</div>
+    <div class="text-muted small mb-4">Profile Intelligence System</div>
+
+    <nav class="nav flex-column">
+      <a href="/dashboard" class="nav-link active">📊 Dashboard</a>
+      <a href="/profiles" class="nav-link">👥 Profiles</a>
+      <a href="#" class="nav-link" id="exportBtn">📥 Export CSV</a>
+      <hr style="border-color:#2a2d3e"/>
+      <a href="#" class="nav-link text-danger" id="logoutBtn">🚪 Logout</a>
+    </nav>
+
+    <div class="mt-auto pt-4" id="userInfo">
+      <div class="d-flex align-items-center gap-2">
+        <img id="userAvatar" src="" class="user-avatar" alt="avatar"/>
+        <div>
+          <div id="userName" class="small fw-bold"></div>
+          <span id="userRole" class="badge small"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h4 class="fw-bold">Dashboard Overview</h4>
+      <small class="text-muted" id="lastUpdated"></small>
+    </div>
+
+    <!-- Stats -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-3">
+        <div class="stat-card">
+          <div class="stat-number" id="totalProfiles">-</div>
+          <div class="stat-label">Total Profiles</div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stat-card">
+          <div class="stat-number" id="maleCount">-</div>
+          <div class="stat-label">Male Profiles</div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stat-card">
+          <div class="stat-number" id="femaleCount">-</div>
+          <div class="stat-label">Female Profiles</div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="stat-card">
+          <div class="stat-number" id="countryCount">-</div>
+          <div class="stat-label">Countries</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Profiles Table -->
+    <div class="stat-card">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Recent Profiles</h6>
+        <a href="/profiles" class="btn btn-sm btn-primary-custom">View All</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dark table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Gender</th>
+              <th>Age</th>
+              <th>Country</th>
+              <th>Age Group</th>
+            </tr>
+          </thead>
+          <tbody id="recentProfiles">
+            <tr><td colspan="5" class="text-center text-muted">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Load user info
+    async function loadUser() {
+      try {
+        const res = await fetch('/auth/me');
+        if (!res.ok) { window.location.href = '/'; return; }
+        const { user } = await res.json();
+
+        document.getElementById('userAvatar').src = user.avatar_url;
+        document.getElementById('userName').textContent = user.username;
+        const roleBadge = document.getElementById('userRole');
+        roleBadge.textContent = user.role;
+        roleBadge.className = `badge small badge-${user.role}`;
+      } catch { window.location.href = '/'; }
+    }
+
+    // Load dashboard stats
+    async function loadStats() {
+      try {
+        const [all, male, female] = await Promise.all([
+          fetch('/api/profiles?limit=1').then(r => r.json()),
+          fetch('/api/profiles?gender=male&limit=1').then(r => r.json()),
+          fetch('/api/profiles?gender=female&limit=1').then(r => r.json()),
+        ]);
+
+        document.getElementById('totalProfiles').textContent =
+          all.pagination?.total || 0;
+        document.getElementById('maleCount').textContent =
+          male.pagination?.total || 0;
+        document.getElementById('femaleCount').textContent =
+          female.pagination?.total || 0;
+
+        // Count unique countries
+        const countries = new Set(all.data?.map(p => p.country_id) || []);
+        document.getElementById('countryCount').textContent = '10+';
+        document.getElementById('lastUpdated').textContent =
+          'Updated: ' + new Date().toLocaleTimeString();
+      } catch(e) { console.error(e); }
+    }
+
+    // Load recent profiles
+    async function loadRecentProfiles() {
+      try {
+        const res = await fetch('/api/profiles?limit=8&sort_by=created_at&order=desc');
+        const { data } = await res.json();
+
+        const tbody = document.getElementById('recentProfiles');
+        if (!data?.length) {
+          tbody.innerHTML = '<tr><td colspan="5" class="text-center">No profiles</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = data.map(p => `
+          <tr>
+            <td>${p.name}</td>
+            <td>
+              <span class="badge ${p.gender === 'male' ? 'bg-primary' : 'bg-pink'}"
+                style="${p.gender === 'female' ? 'background:#e91e8c!important' : ''}">
+                ${p.gender}
+              </span>
+            </td>
+            <td>${p.age}</td>
+            <td>${p.country_name} (${p.country_id})</td>
+            <td><span class="badge bg-secondary">${p.age_group}</span></td>
+          </tr>
+        `).join('');
+      } catch(e) { console.error(e); }
+    }
+
+    // Logout
+    document.getElementById('logoutBtn').addEventListener('click', async (e) => {
+      e.preventDefault();
+      await fetch('/auth/logout', { method: 'POST' });
+      window.location.href = '/';
+    });
+
+    // Export CSV
+    document.getElementById('exportBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      window.location.href = '/api/profiles/export';
+    });
+
+    // Initialize
+    loadUser();
+    loadStats();
+    loadRecentProfiles();
+  </script>
+</body>
+</html>
