@@ -3,10 +3,12 @@ const router = express.Router();
 const axios = require('axios');
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3001';
+const PUBLIC_BACKEND_URL = process.env.PUBLIC_BACKEND_URL || BACKEND_URL;
 
 // Initiate GitHub OAuth
+// Redirect browser directly to public backend URL so GitHub callback works
 router.get('/github', (req, res) => {
-  res.redirect(`${BACKEND_URL}/api/v1/auth/github?client_type=web`);
+  res.redirect(`${PUBLIC_BACKEND_URL}/api/v1/auth/github?client_type=web`);
 });
 
 // Logout
@@ -25,7 +27,7 @@ router.post('/logout', async (req, res) => {
   res.json({ status: 'success', message: 'Logged out' });
 });
 
-// Get current user — with auto token refresh
+// Get current user
 router.get('/me', async (req, res) => {
   const accessToken = req.cookies?.access_token;
   const refreshToken = req.cookies?.refresh_token;
@@ -34,7 +36,6 @@ router.get('/me', async (req, res) => {
     return res.status(401).json({ status: 'error', message: 'Not authenticated' });
   }
 
-  // Try with current access token
   if (accessToken) {
     try {
       const response = await axios.get(`${BACKEND_URL}/api/v1/auth/me`, {
@@ -42,17 +43,14 @@ router.get('/me', async (req, res) => {
       });
       return res.json(response.data);
     } catch (err) {
-      // If not expired, return error
       if (err.response?.status !== 401) {
         return res.status(err.response?.status || 500).json(
           err.response?.data || { status: 'error', message: 'Failed to get user' }
         );
       }
-      // If 401 fall through to refresh
     }
   }
 
-  // Try to refresh token
   if (refreshToken) {
     try {
       const refreshRes = await axios.post(`${BACKEND_URL}/api/v1/auth/refresh`, {
@@ -61,7 +59,6 @@ router.get('/me', async (req, res) => {
 
       const { access_token, refresh_token } = refreshRes.data;
 
-      // Set new cookies
       res.cookie('access_token', access_token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
@@ -76,17 +73,18 @@ router.get('/me', async (req, res) => {
         maxAge: 7 * 24 * 60 * 60 * 1000,
       });
 
-      // Retry /me with new token
       const retryRes = await axios.get(`${BACKEND_URL}/api/v1/auth/me`, {
         headers: { Authorization: `Bearer ${access_token}` },
       });
 
       return res.json(retryRes.data);
     } catch {
-      // Refresh failed — clear cookies
       res.clearCookie('access_token');
       res.clearCookie('refresh_token');
-      return res.status(401).json({ status: 'error', message: 'Session expired. Please login again.' });
+      return res.status(401).json({
+        status: 'error',
+        message: 'Session expired. Please login again.',
+      });
     }
   }
 
